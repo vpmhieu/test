@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Caro Lục Giác Online</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg: #f3f4f6;
+      --panel: #ffffff;
+      --border: #d1d5db;
+      --text: #111827;
+      --muted: #6b7280;
+      --accent: #2563eb;
+      --x-color: #2563eb;
+      --o-color: #dc2626;
+      --hex-fill: #ffffff;
+      --hex-hover: #eff6ff;
+      --hex-stroke: #cbd5e1;
+      --win-bg: #fef08a;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 600;
+    }
+
+    .badge {
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #e5e7eb;
+      color: #374151;
+      font-weight: 500;
+    }
+
+    .badge.live {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .main {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+    }
+
+    .board-wrap {
+      flex: 1;
+      position: relative;
+      background: #e5e7eb;
+      overflow: hidden;
+      cursor: grab;
+      user-select: none;
+    }
+
+    .board-wrap:active {
+      cursor: grabbing;
+    }
+
+    svg#board {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .board-overlay {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(4px);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+
+    .sidebar {
+      width: 320px;
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .section {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section h3 {
+      margin: 0 0 8px 0;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+
+    .row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .row:last-child { margin-bottom: 0; }
+
+    input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      padding: 7px 9px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+
+    button {
+      padding: 7px 11px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    button:hover { background: #f9fafb; }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    button.primary:hover { background: #1d4ed8; }
+
+    .players-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 150px;
+      overflow-y: auto;
+    }
+
+    .player-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+    }
+
+    .player-symbol {
+      font-weight: 700;
+      font-size: 12px;
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    .sym-X { background: #dbeafe; color: var(--x-color); }
+    .sym-O { background: #fee2e2; color: var(--o-color); }
+    .sym-S { background: #e5e7eb; color: #4b5563; }
+
+    .chat-section {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      padding: 12px 14px;
+    }
+
+    .chat-log {
+      flex: 1;
+      overflow-y: auto;
+      font-size: 12.5px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 8px;
+      padding-right: 4px;
+    }
+
+    .log-sys { color: var(--muted); font-style: italic; }
+    .log-msg strong { color: #1f2937; }
+
+    .hex-poly {
+      fill: var(--hex-fill);
+      stroke: var(--hex-stroke);
+      stroke-width: 1.2;
+      cursor: pointer;
+      transition: fill 0.08s ease;
+    }
+    .hex-poly:hover { fill: var(--hex-hover); }
+    .hex-poly.last { stroke: #f59e0b; stroke-width: 2.5; }
+    .hex-poly.win { fill: var(--win-bg); stroke: #eab308; stroke-width: 2.5; }
+
+    @media (max-width: 780px) {
+      .main { flex-direction: column; }
+      .sidebar { width: 100%; height: 42vh; border-left: none; border-top: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title-group">
+      <span>⬡ Caro Lục Giác</span>
+      <span id="roomBadge" class="badge">Chưa có phòng</span>
+      <span id="connBadge" class="badge">Offline</span>
+    </div>
+    <div class="row" style="margin:0;">
+      <button id="btnResetBoard">Ván mới</button>
+      <button id="btnNewRoom" class="primary">+ Tạo phòng mới</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <div class="board-wrap" id="boardWrap">
+      <div class="board-overlay">
+        <span id="turnStatus">Lượt: <strong>X</strong></span>
+        <span style="color:var(--muted);">|</span>
+        <span id="myRoleLabel">Vai trò: <strong>-</strong></span>
+      </div>
+      <svg id="board"></svg>
+    </div>
+
+    <aside class="sidebar">
+      <div class="section">
+        <h3>Mời bạn cùng chơi</h3>
+        <div class="row">
+          <input id="roomCodeInput" type="text" placeholder="Mã phòng, vd: H-244478" />
+          <button id="btnJoinRoom">Vào</button>
+        </div>
+        <div class="row">
+          <button id="btnCopyLink" style="flex:1;" class="primary">Sao chép link mời</button>
+          <button id="btnCopyCode">Copy mã</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <h3>Tên của bạn</h3>
+        <div class="row">
+          <input id="nameInput" type="text" maxlength="24" />
+          <button id="btnSaveName">Lưu</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <h3>Người chơi (<span id="playerCount">0</span>)</h3>
+        <div class="players-list" id="playersList"></div>
+      </div>
+
+      <div class="chat-section">
+        <h3>Nhật ký & Chat</h3>
+        <div class="chat-log" id="chatLog"></div>
+        <div class="row">
+          <input id="chatInput" type="text" placeholder="Nhắn cho cả phòng..." />
+          <button id="btnSendChat" class="primary">Gửi</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const BOARD_RADIUS = 10;
+    const HEX_SIZE = 22;
+    const WIN_LENGTH = 5;
+    const SQRT3 = Math.sqrt(3);
+    const DIRS = [
+      [1, 0],
+      [0, 1],
+      [1, -1]
+    ];
+
+    const state = {
+      roomCode: "",
+      isHost: false,
+      myId: "",
+      myName: `người chơi ${Math.floor(Math.random() * 90) + 10}`,
+      board: {},
+      turn: "X",
+      winner: null,
+      winCells: [],
+      lastMove: null,
+      players: {}
+    };
+
+    let peer = null;
+    let hostConn = null;
+    const clientConns = {};
+
+    let panX = 0;
+    let panY = 0;
+    let isDragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let movedDuringDrag = false;
+
+    const svg = document.getElementById("board");
+    const boardWrap = document.getElementById("boardWrap");
+    const roomBadge = document.getElementById("roomBadge");
+    const connBadge = document.getElementById("connBadge");
+    const turnStatus = document.getElementById("turnStatus");
+    const myRoleLabel = document.getElementById("myRoleLabel");
+    const roomCodeInput = document.getElementById("roomCodeInput");
+    const nameInput = document.getElementById("nameInput");
+    const playersList = document.getElementById("playersList");
+    const playerCount = document.getElementById("playerCount");
+    const chatLog = document.getElementById("chatLog");
+    const chatInput = document.getElementById("chatInput");
+
+    nameInput.value = state.myName;
+
+    function hexKey(q, r) {
+      return `${q},${r}`;
+    }
+
+    function axialToPixel(q, r) {
+      return {
+        x: HEX_SIZE * (SQRT3 * q + (SQRT3 / 2) * r),
+        y: HEX_SIZE * (1.5 * r)
+      };
+    }
+
+    function hexPolygonPoints(cx, cy, size) {
+      const pts = [];
+      for (let i = 0; i < 6; i++) {
+        const angle = (Math.PI / 180) * (60 * i - 30);
+        pts.push(`${cx + size * Math.cos(angle)},${cy + size * Math.sin(angle)}`);
+      }
+      return pts.join(" ");
+    }
+
+    function genRoomCode() {
+      const num = Math.floor(100000 + Math.random() * 900000);
+      return `H-${num}`;
+    }
+
+    function peerIdForRoom(code) {
+      return `hex-caro-v1-${code.toLowerCase().replace(/[^a-z0-9-]/g, "")}`;
+    }
+
+    function timeStr() {
+      return new Date().toTimeString().slice(0, 8);
+    }
+
+    function addLog(text, isSystem = true, sender = "") {
+      const div = document.createElement("div");
+      if (isSystem) {
+        div.className = "log-sys";
+        div.textContent = `[${timeStr()}] ${text}`;
+      } else {
+        div.className = "log-msg";
+        const strong = document.createElement("strong");
+        strong.textContent = `${sender}: `;
+        div.appendChild(strong);
+        div.appendChild(document.createTextNode(text));
+      }
+      chatLog.appendChild(div);
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    function assignRoleForNewPlayer() {
+      const taken = new Set(Object.values(state.players).map((p) => p.role));
+      if (!taken.has("X")) return "X";
+      if (!taken.has("O")) return "O";
+      return "S";
+    }
+
+    function checkWin(q, r, symbol) {
+      for (const [dq, dr] of DIRS) {
+        const line = [[q, r]];
+
+        let i = 1;
+        while (state.board[hexKey(q + dq * i, r + dr * i)] === symbol) {
+          line.push([q + dq * i, r + dr * i]);
+          i++;
+        }
+
+        i = 1;
+        while (state.board[hexKey(q - dq * i, r - dr * i)] === symbol) {
+          line.unshift([q - dq * i, r - dr * i]);
+          i++;
+        }
+
+        if (line.length >= WIN_LENGTH) {
+          return line.map(([cq, cr]) => hexKey(cq, cr));
+        }
+      }
+      return null;
+    }
+
+    function applyMove(q, r, senderId) {
+      if (state.winner) return false;
+      const player = state.players[senderId];
+      if (!player || player.role !== state.turn) return false;
+      const key = hexKey(q, r);
+      if (state.board[key]) return false;
+
+      state.board[key] = state.turn;
+      state.lastMove = key;
+      const winLine = checkWin(q, r, state.turn);
+      if (winLine) {
+        state.winner = state.turn;
+        state.winCells = winLine;
+        addLog(`${player.name} (${state.turn}) đã thắng!`);
+      } else {
+        state.turn = state.turn === "X" ? "O" : "X";
+      }
+      return true;
+    }
+
+    function broadcastState() {
+      if (!state.isHost) return;
+      const payload = {
+        type: "STATE",
+        data: {
+          board: state.board,
+          turn: state.turn,
+          winner: state.winner,
+          winCells: state.winCells,
+          lastMove: state.lastMove,
+          players: state.players
+        }
+      };
+      Object.values(clientConns).forEach((conn) => {
+        if (conn.open) conn.send(payload);
+      });
+    }
+
+    function broadcastChat(text, isSystem = false, sender = "") {
+      if (!state.isHost) return;
+      const payload = { type: "CHAT", text, isSystem, sender };
+      Object.values(clientConns).forEach((conn) => {
+        if (conn.open) conn.send(payload);
+      });
+    }
+
+    function renderUI() {
+      roomBadge.textContent = state.roomCode ? `Phòng ${state.roomCode}` : "Chưa có phòng";
+      roomCodeInput.value = state.roomCode;
+
+      const me = state.players[state.myId];
+      const roleText = me
+        ? me.role === "S"
+          ? "Khán giả"
+          : `Người chơi ${me.role}`
+        : "-";
+      myRoleLabel.innerHTML = `Vai trò: <strong>${roleText}</strong>`;
+
+      if (state.winner) {
+        const color = state.winner === "X" ? "var(--x-color)" : "var(--o-color)";
+        turnStatus.innerHTML = `Chiến thắng: <strong style="color:${color}">${state.winner}</strong>`;
+      } else {
+        const color = state.turn === "X" ? "var(--x-color)" : "var(--o-color)";
+        turnStatus.innerHTML = `Lượt: <strong style="color:${color}">${state.turn}</strong>`;
+      }
+
+      const list = Object.entries(state.players);
+      playerCount.textContent = list.length;
+      playersList.innerHTML = "";
+      list.forEach(([id, p]) => {
+        const item = document.createElement("div");
+        item.className = "player-item";
+        const nameSpan = document.createElement("span");
+        nameSpan.textContent = id === state.myId ? `${p.name} (bạn)` : p.name;
+        const badge = document.createElement("span");
+        badge.className = `player-symbol sym-${p.role}`;
+        badge.textContent = p.role === "S" ? "Xem" : p.role;
+        item.appendChild(nameSpan);
+        item.appendChild(badge);
+        playersList.appendChild(item);
+      });
+
+      renderBoard();
+    }
+
+    function renderBoard() {
+      const rect = boardWrap.getBoundingClientRect();
+      const cx = rect.width / 2 + panX;
+      const cy = rect.height / 2 + panY;
+
+      svg.setAttribute("viewBox", `0 0 ${rect.width} ${rect.height}`);
+      svg.innerHTML = "";
+
+      const winSet = new Set(state.winCells);
+      const frag = document.createDocumentFragment();
+      const ns = "http://www.w3.org/2000/svg";
+
+      for (let q = -BOARD_RADIUS; q <= BOARD_RADIUS; q++) {
+        const r1 = Math.max(-BOARD_RADIUS, -q - BOARD_RADIUS);
+        const r2 = Math.min(BOARD_RADIUS, -q + BOARD_RADIUS);
+        for (let r = r1; r <= r2; r++) {
+          const { x, y } = axialToPixel(q, r);
+          const key = hexKey(q, r);
+          const px = cx + x;
+          const py = cy + y;
+
+          const poly = document.createElementNS(ns, "polygon");
+          poly.setAttribute("points", hexPolygonPoints(px, py, HEX_SIZE - 0.8));
+          let cls = "hex-poly";
+          if (winSet.has(key)) cls += " win";
+          else if (state.lastMove === key) cls += " last";
+          poly.setAttribute("class", cls);
+          poly.dataset.q = q;
+          poly.dataset.r = r;
+          frag.appendChild(poly);
+
+          const val = state.board[key];
+          if (val) {
+            const text = document.createElementNS(ns, "text");
+            text.setAttribute("x", px);
+            text.setAttribute("y", py + 1);
+            text.setAttribute("text-anchor", "middle");
+            text.setAttribute("dominant-baseline", "central");
+            text.setAttribute("font-size", "16");
+            text.setAttribute("font-weight", "800");
+            text.setAttribute("fill", val === "X" ? "#2563eb" : "#dc2626");
+            text.setAttribute("pointer-events", "none");
+            text.textContent = val;
+            frag.appendChild(text);
+          }
+        }
+      }
+
+      svg.appendChild(frag);
+    }
+
+    function setConnBadge(text, live = false) {
+      connBadge.textContent = text;
+      connBadge.className = live ? "badge live" : "badge";
+    }
+
+    function cleanupPeer() {
+      if (peer) {
+        peer.destroy();
+        peer = null;
+      }
+      hostConn = null;
+      Object.keys(clientConns).forEach((k) => delete clientConns[k]);
+    }
+
+    function startHostRoom(code) {
+      cleanupPeer();
+      state.roomCode = code;
+      state.isHost = true;
+      state.board = {};
+      state.turn = "X";
+      state.winner = null;
+      state.winCells = [];
+      state.lastMove = null;
+      state.players = {};
+      window.location.hash = `#${code}`;
+
+      peer = new Peer(peerIdForRoom(code));
+      peer.on("open", (id) => {
+        state.myId = id;
+        state.players[id] = { name: state.myName, role: "X" };
+        setConnBadge("Đang mở phòng (Host)", true);
+        addLog(`Đã tạo phòng ${code}. Gửi link cho bạn bè để vào chơi.`);
+        renderUI();
+      });
+
+      peer.on("connection", (conn) => {
+        conn.on("open", () => {
+          clientConns[conn.peer] = conn;
+          const role = assignRoleForNewPlayer();
+          state.players[conn.peer] = { name: "đang vào...", role };
+          broadcastState();
+          renderUI();
+        });
+
+        conn.on("data", (msg) => {
+          if (msg.type === "JOIN") {
+            const p = state.players[conn.peer];
+            if (p) p.name = (msg.name || "người chơi").slice(0, 24);
+            addLog(`${p.name} đã vào phòng (${p.role === "S" ? "Khán giả" : p.role}).`);
+            broadcastChat(`${p.name} đã vào phòng (${p.role === "S" ? "Khán giả" : p.role}).`, true);
+            broadcastState();
+            renderUI();
+          } else if (msg.type === "RENAME") {
+            const p = state.players[conn.peer];
+            if (p) {
+              const old = p.name;
+              p.name = (msg.name || old).slice(0, 24);
+              addLog(`${old} đổi tên thành ${p.name}.`);
+              broadcastChat(`${old} đổi tên thành ${p.name}.`, true);
+              broadcastState();
+              renderUI();
+            }
+          } else if (msg.type === "MOVE") {
+            if (applyMove(msg.q, msg.r, conn.peer)) {
+              broadcastState();
+              renderUI();
+            }
+          } else if (msg.type === "RESET") {
+            state.board = {};
+            state.turn = "X";
+            state.winner = null;
+            state.winCells = [];
+            state.lastMove = null;
+            addLog("Bắt đầu ván mới.");
+            broadcastChat("Bắt đầu ván mới.", true);
+            broadcastState();
+            renderUI();
+          } else if (msg.type === "CHAT") {
+            const p = state.players[conn.peer];
+            const sender = p ? p.name : "Khách";
+            addLog(msg.text, false, sender);
+            broadcastChat(msg.text, false, sender);
+          }
+        });
+
+        conn.on("close", () => {
+          const p = state.players[conn.peer];
+          if (p) {
+            addLog(`${p.name} đã rời phòng.`);
+            broadcastChat(`${p.name} đã rời phòng.`, true);
+            delete state.players[conn.peer];
+          }
+          delete clientConns[conn.peer];
+          broadcastState();
+          renderUI();
+        });
+      });
+
+      peer.on("error", (err) => {
+        if (err.type === "unavailable-id") {
+          joinRoom(code);
+        } else {
+          setConnBadge("Lỗi kết nối", false);
+          addLog(`Lỗi mạng: ${err.type}`);
+        }
+      });
+    }
+
+    function joinRoom(code) {
+      cleanupPeer();
+      state.roomCode = code;
+      state.isHost = false;
+      window.location.hash = `#${code}`;
+      setConnBadge("Đang kết nối...", false);
+
+      peer = new Peer();
+      peer.on("open", (id) => {
+        state.myId = id;
+        hostConn = peer.connect(peerIdForRoom(code));
+
+        hostConn.on("open", () => {
+          setConnBadge("Đã kết nối phòng", true);
+          hostConn.send({ type: "JOIN", name: state.myName });
+        });
+
+        hostConn.on("data", (msg) => {
+          if (msg.type === "STATE") {
+            Object.assign(state, msg.data);
+            renderUI();
+          } else if (msg.type === "CHAT") {
+            addLog(msg.text, msg.isSystem, msg.sender);
+          }
+        });
+
+        hostConn.on("close", () => {
+          setConnBadge("Mất kết nối chủ phòng", false);
+          addLog("Chủ phòng đã ngắt kết nối.");
+        });
+      });
+
+      peer.on("error", () => {
+        setConnBadge("Không tìm thấy phòng", false);
+        addLog(`Không thể kết nối tới phòng ${code}.`);
+      });
+    }
+
+    svg.addEventListener("click", (e) => {
+      if (movedDuringDrag) return;
+      const target = e.target;
+      if (!target.classList.contains("hex-poly")) return;
+      const q = Number(target.dataset.q);
+      const r = Number(target.dataset.r);
+
+      if (state.isHost) {
+        if (applyMove(q, r, state.myId)) {
+          broadcastState();
+          renderUI();
+        }
+      } else if (hostConn && hostConn.open) {
+        hostConn.send({ type: "MOVE", q, r });
+      }
+    });
+
+    boardWrap.addEventListener("pointerdown", (e) => {
+      isDragging = true;
+      movedDuringDrag = false;
+      dragStartX = e.clientX - panX;
+      dragStartY = e.clientY - panY;
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (!isDragging) return;
+      const nx = e.clientX - dragStartX;
+      const ny = e.clientY - dragStartY;
+      if (Math.abs(nx - panX) > 3 || Math.abs(ny - panY) > 3) {
+        movedDuringDrag = true;
+      }
+      panX = nx;
+      panY = ny;
+      renderBoard();
+    });
+
+    window.addEventListener("pointerup", () => {
+      isDragging = false;
+    });
+
+    window.addEventListener("resize", renderBoard);
+
+    document.getElementById("btnNewRoom").addEventListener("click", () => {
+      panX = 0;
+      panY = 0;
+      startHostRoom(genRoomCode());
+    });
+
+    document.getElementById("btnJoinRoom").addEventListener("click", () => {
+      const code = roomCodeInput.value.trim();
+      if (code) joinRoom(code);
+    });
+
+    document.getElementById("btnCopyLink").addEventListener("click", () => {
+      navigator.clipboard.writeText(window.location.href).then(() => {
+        addLog("Đã sao chép liên kết mời.");
+      });
+    });
+
+    document.getElementById("btnCopyCode").addEventListener("click", () => {
+      if (!state.roomCode) return;
+      navigator.clipboard.writeText(state.roomCode).then(() => {
+        addLog(`Đã sao chép mã phòng ${state.roomCode}.`);
+      });
+    });
+
+    document.getElementById("btnSaveName").addEventListener("click", () => {
+      const newName = nameInput.value.trim();
+      if (!newName) return;
+      state.myName = newName.slice(0, 24);
+      if (state.isHost && state.players[state.myId]) {
+        const old = state.players[state.myId].name;
+        state.players[state.myId].name = state.myName;
+        addLog(`${old} đổi tên thành ${state.myName}.`);
+        broadcastChat(`${old} đổi tên thành ${state.myName}.`, true);
+        broadcastState();
+        renderUI();
+      } else if (hostConn && hostConn.open) {
+        hostConn.send({ type: "RENAME", name: state.myName });
+      }
+    });
+
+    document.getElementById("btnResetBoard").addEventListener("click", () => {
+      if (state.isHost) {
+        state.board = {};
+        state.turn = "X";
+        state.winner = null;
+        state.winCells = [];
+        state.lastMove = null;
+        addLog("Bắt đầu ván mới.");
+        broadcastChat("Bắt đầu ván mới.", true);
+        broadcastState();
+        renderUI();
+      } else if (hostConn && hostConn.open) {
+        hostConn.send({ type: "RESET" });
+      }
+    });
+
+    function sendChat() {
+      const text = chatInput.value.trim();
+      if (!text) return;
+      chatInput.value = "";
+      if (state.isHost) {
+        addLog(text, false, state.myName);
+        broadcastChat(text, false, state.myName);
+      } else if (hostConn && hostConn.open) {
+        hostConn.send({ type: "CHAT", text });
+      }
+    }
+
+    document.getElementById("btnSendChat").addEventListener("click", sendChat);
+    chatInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") sendChat();
+    });
+
+    const initialHash = window.location.hash.replace(/^#/, "").trim();
+    if (initialHash) {
+      joinRoom(initialHash);
+    } else {
+      startHostRoom(genRoomCode());
+    }
+  </script>
+</body>
+</html>
